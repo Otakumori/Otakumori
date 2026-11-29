@@ -11,6 +11,7 @@ import {
   type ClerkAcceptanceIdentity,
   type PetalAcceptanceDependencies,
 } from '@/lib/acceptance/petal-economy-grant';
+import { attestCurrentPetalAcceptanceSource } from '@/lib/acceptance/petal-economy-source-attestation';
 
 function invariant(condition: unknown, code: string): asserts condition {
   if (!condition) throw new PetalAcceptanceError(code);
@@ -98,21 +99,37 @@ async function createDependencies(): Promise<
     invariant(users.length === 1, 'LOCAL_USER_MISSING_OR_DUPLICATED');
     const user = users[0];
     const idempotencyKey = grantClaimKey(user.id);
-    const [inventoryCount, transactionCount, ledgerCount, idempotency] = await Promise.all([
+    const [
+      inventoryCount,
+      transactionCount,
+      matchingTransactionCount,
+      ledgerCount,
+      matchingLedgerCount,
+      idempotencyCount,
+      idempotency,
+    ] = await Promise.all([
       db.inventoryItem.count({ where: { userId: user.id } }),
+      db.petalTransaction.count({ where: { userId: user.id } }),
       db.petalTransaction.count({
         where: {
           userId: user.id,
+          amount: PETAL_ACCEPTANCE_TARGET.grantAmount,
           source: PETAL_ACCEPTANCE_TARGET.grantSource,
           description: PETAL_ACCEPTANCE_TARGET.grantDescription,
         },
       }),
+      db.petalLedger.count({ where: { userId: user.id } }),
       db.petalLedger.count({
         where: {
           userId: user.id,
           type: 'earn',
           amount: PETAL_ACCEPTANCE_TARGET.grantAmount,
           reason: PETAL_ACCEPTANCE_TARGET.grantDescription,
+        },
+      }),
+      db.idempotencyKey.count({
+        where: {
+          OR: [{ key: idempotencyKey }, { key: { startsWith: `petal-shop:${user.id}:` } }],
         },
       }),
       db.idempotencyKey.findUnique({ where: { key: idempotencyKey }, select: { purpose: true } }),
@@ -131,7 +148,10 @@ async function createDependencies(): Promise<
       lifetimeEarned: user.PetalWallet?.lifetimeEarned ?? null,
       inventoryCount,
       transactionCount,
+      matchingTransactionCount,
       ledgerCount,
+      matchingLedgerCount,
+      idempotencyCount,
       idempotencyClaimed: Boolean(idempotency),
     };
   }
@@ -147,16 +167,22 @@ async function createDependencies(): Promise<
   };
 }
 
-export async function main() {
+export async function executePetalEconomyAcceptanceGrant(options: { disconnect?: boolean } = {}) {
   invariant(process.argv.length === 2, 'ARGUMENTS_NOT_ALLOWED');
+  const source = attestCurrentPetalAcceptanceSource(process.env);
   validateAcceptanceEnvironment(process.env);
   const dependencies = await createDependencies();
   try {
     const evidence = await runPetalEconomyAcceptanceGrant(dependencies);
-    console.log(`PETAL_ACCEPTANCE_GRANT=${JSON.stringify(evidence)}`);
+    return { ...evidence, source: { head: source.head, verifiedFiles: source.verifiedFiles } };
   } finally {
-    await dependencies.disconnect();
+    if (options.disconnect !== false) await dependencies.disconnect();
   }
+}
+
+export async function main() {
+  const evidence = await executePetalEconomyAcceptanceGrant();
+  console.log(`PETAL_ACCEPTANCE_GRANT=${JSON.stringify(evidence)}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

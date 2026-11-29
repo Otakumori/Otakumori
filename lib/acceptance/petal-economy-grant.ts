@@ -69,6 +69,7 @@ function validateDatabaseUrl(value: string | undefined, expectedHostHash: string
 }
 
 export interface AcceptanceEnvironment {
+  OTM_ACCEPTANCE_EXECUTION_CONTEXT?: string;
   VERCEL?: string;
   VERCEL_ENV?: string;
   VERCEL_GIT_COMMIT_REF?: string;
@@ -80,10 +81,16 @@ export interface AcceptanceEnvironment {
 }
 
 export function validateAcceptanceEnvironment(env: AcceptanceEnvironment) {
-  invariant(env.VERCEL === '1', 'NOT_VERCEL');
-  invariant(env.VERCEL_ENV === PETAL_ACCEPTANCE_TARGET.vercelEnvironment, 'NOT_PREVIEW');
-  invariant(env.VERCEL_GIT_COMMIT_REF === PETAL_ACCEPTANCE_TARGET.gitBranch, 'GIT_BRANCH_MISMATCH');
-  invariant(/^[a-f0-9]{40}$/.test(env.VERCEL_GIT_COMMIT_SHA ?? ''), 'GIT_SHA_MISSING');
+  const trustedOperator = env.OTM_ACCEPTANCE_EXECUTION_CONTEXT === 'trusted-operator';
+  if (!trustedOperator) {
+    invariant(env.VERCEL === '1', 'NOT_VERCEL');
+    invariant(env.VERCEL_ENV === PETAL_ACCEPTANCE_TARGET.vercelEnvironment, 'NOT_PREVIEW');
+    invariant(
+      env.VERCEL_GIT_COMMIT_REF === PETAL_ACCEPTANCE_TARGET.gitBranch,
+      'GIT_BRANCH_MISMATCH',
+    );
+    invariant(/^[a-f0-9]{40}$/.test(env.VERCEL_GIT_COMMIT_SHA ?? ''), 'GIT_SHA_MISSING');
+  }
   invariant(env.CLERK_SECRET_KEY, 'CLERK_SECRET_KEY_MISSING');
   invariant(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, 'CLERK_PUBLISHABLE_KEY_MISSING');
   invariant(
@@ -98,7 +105,10 @@ export function validateAcceptanceEnvironment(env: AcceptanceEnvironment) {
     'DATABASE_URL_UNPOOLED',
   );
 
-  return { gitSha: env.VERCEL_GIT_COMMIT_SHA };
+  return {
+    gitSha: env.VERCEL_GIT_COMMIT_SHA ?? null,
+    executionContext: trustedOperator ? 'trusted-operator' : 'vercel',
+  };
 }
 
 export interface ClerkAcceptanceIdentity {
@@ -167,7 +177,10 @@ export interface AccountEvidence {
   lifetimeEarned: number | null;
   inventoryCount: number;
   transactionCount: number;
+  matchingTransactionCount: number;
   ledgerCount: number;
+  matchingLedgerCount: number;
+  idempotencyCount: number;
   idempotencyClaimed: boolean;
 }
 
@@ -200,7 +213,10 @@ function assertZeroBaseline(account: AccountEvidence, code: string) {
   invariant(account.compatibilityBalance === 0, `${code}_COMPATIBILITY_NOT_ZERO`);
   invariant(account.inventoryCount === 0, `${code}_INVENTORY_NOT_EMPTY`);
   invariant(account.transactionCount === 0, `${code}_TRANSACTIONS_NOT_EMPTY`);
+  invariant(account.matchingTransactionCount === 0, `${code}_MATCHING_TRANSACTIONS_NOT_EMPTY`);
   invariant(account.ledgerCount === 0, `${code}_LEDGER_NOT_EMPTY`);
+  invariant(account.matchingLedgerCount === 0, `${code}_MATCHING_LEDGER_NOT_EMPTY`);
+  invariant(account.idempotencyCount === 0, `${code}_IDEMPOTENCY_NOT_EMPTY`);
   invariant(account.idempotencyClaimed === false, `${code}_IDEMPOTENCY_ALREADY_CLAIMED`);
 }
 
@@ -210,8 +226,39 @@ function assertGrantedState(account: AccountEvidence) {
   invariant(account.compatibilityBalance === 500, 'GRANTED_COMPATIBILITY_BALANCE_MISMATCH');
   invariant(account.inventoryCount === 0, 'GRANTED_INVENTORY_CHANGED');
   invariant(account.transactionCount === 1, 'GRANTED_TRANSACTION_COUNT_MISMATCH');
+  invariant(account.matchingTransactionCount === 1, 'GRANTED_MATCHING_TRANSACTION_MISMATCH');
   invariant(account.ledgerCount === 1, 'GRANTED_LEDGER_COUNT_MISMATCH');
+  invariant(account.matchingLedgerCount === 1, 'GRANTED_MATCHING_LEDGER_MISMATCH');
+  invariant(account.idempotencyCount === 1, 'GRANTED_IDEMPOTENCY_COUNT_MISMATCH');
   invariant(account.idempotencyClaimed === true, 'GRANTED_IDEMPOTENCY_MISSING');
+}
+
+export type PetalAcceptanceStartingState = 'pristine' | 'recoverable_committed_grant';
+
+export function resolvePetalAcceptanceStartingState(
+  userA: AccountEvidence,
+  userB: AccountEvidence,
+): PetalAcceptanceStartingState {
+  assertZeroBaseline(userB, 'USER_B');
+
+  const userAIsPristine =
+    userA.walletBalance === 0 &&
+    userA.lifetimeEarned === 0 &&
+    userA.compatibilityBalance === 0 &&
+    userA.inventoryCount === 0 &&
+    userA.transactionCount === 0 &&
+    userA.matchingTransactionCount === 0 &&
+    userA.ledgerCount === 0 &&
+    userA.matchingLedgerCount === 0 &&
+    userA.idempotencyCount === 0 &&
+    userA.idempotencyClaimed === false;
+
+  if (userAIsPristine) return 'pristine';
+
+  // The only accepted recovery state is the exact atomic result of the fixed grant.
+  // Any missing, foreign, duplicate, or unrelated record fails one of these assertions.
+  assertGrantedState(userA);
+  return 'recoverable_committed_grant';
 }
 
 export async function runPetalEconomyAcceptanceGrant(deps: PetalAcceptanceDependencies) {
@@ -235,8 +282,7 @@ export async function runPetalEconomyAcceptanceGrant(deps: PetalAcceptanceDepend
   invariant(beforeA.clerkId === identities.userA.id, 'LOCAL_USER_A_BINDING_MISMATCH');
   invariant(beforeB.clerkId === identities.userB.id, 'LOCAL_USER_B_BINDING_MISMATCH');
   invariant(beforeA.localUserId !== beforeB.localUserId, 'LOCAL_USER_COLLISION');
-  assertZeroBaseline(beforeA, 'USER_A');
-  assertZeroBaseline(beforeB, 'USER_B');
+  const startingState = resolvePetalAcceptanceStartingState(beforeA, beforeB);
 
   const grantInput = {
     userId: beforeA.localUserId,
@@ -245,6 +291,42 @@ export async function runPetalEconomyAcceptanceGrant(deps: PetalAcceptanceDepend
     description: PETAL_ACCEPTANCE_TARGET.grantDescription,
     idempotencyKey: PETAL_ACCEPTANCE_TARGET.grantIdempotencyKey,
   } as const;
+
+  if (startingState === 'recoverable_committed_grant') {
+    // Recovery is evidence-only. Never call the mutating grant service again.
+    return {
+      status: 'RECOVERED' as const,
+      startingState,
+      target: {
+        clerkEnvironment: clerk.environmentType,
+        neonBranch: database.branchId,
+        database: database.database,
+        migrations: migrations.applied,
+      },
+      grant: {
+        amount: 500,
+        balance: beforeA.walletBalance,
+        lifetimeEarned: beforeA.lifetimeEarned,
+        transactionCount: beforeA.transactionCount,
+        ledgerCount: beforeA.ledgerCount,
+        replayGranted: null,
+        replayDuplicate: null,
+      },
+      isolation: {
+        userBBalance: beforeB.walletBalance,
+        userBInventoryCount: beforeB.inventoryCount,
+        userBTransactions: beforeB.transactionCount,
+      },
+      cleanup: {
+        source: PETAL_ACCEPTANCE_TARGET.grantSource,
+        description: PETAL_ACCEPTANCE_TARGET.grantDescription,
+        idempotencyPurpose: `petal_grant:${PETAL_ACCEPTANCE_TARGET.grantSource}`,
+        expectedTransactions: 1,
+        expectedLedgerEntries: 1,
+        expectedIdempotencyClaims: 1,
+      },
+    };
+  }
 
   const first = await deps.grant(grantInput);
   invariant(
@@ -274,6 +356,7 @@ export async function runPetalEconomyAcceptanceGrant(deps: PetalAcceptanceDepend
 
   return {
     status: 'VERIFIED' as const,
+    startingState,
     target: {
       clerkEnvironment: clerk.environmentType,
       neonBranch: database.branchId,

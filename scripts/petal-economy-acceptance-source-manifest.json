@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "expectedParent": "13c8df6fd530b258c2725e47c99f4a7d85bac399",
+  "expectedBranch": "codex/unified-public-launch-readiness",
+  "approvedCommitPaths": [
+    "__tests__/lib/petal-economy-acceptance-runner.test.ts",
+    "__tests__/lib/petal-economy-source-attestation.test.ts",
+    "__tests__/lib/petal-economy-workflow-safety.test.ts",
+    "lib/acceptance/petal-economy-grant.ts",
+    "lib/acceptance/petal-economy-source-attestation.ts",
+    "scripts/petal-economy-acceptance-runner.ts",
+    "scripts/petal-economy-acceptance-source-manifest.json",
+    "scripts/petal-economy-acceptance-workflow.ts"
+  ],
+  "files": {
+    "lib/acceptance/petal-economy-grant.ts": "e6321461e85b8e06377f7ee08622a1b306b8c4e3fd1c1a8022116a71fc853481",
+    "lib/acceptance/petal-economy-source-attestation.ts": "81f3c129843f8ac4288febb7ba7ab69055c2c8261bded4ffc6160cb8e4f6af69",
+    "scripts/petal-economy-acceptance-runner.ts": "4cb5ba29be98ab5a50468836f84c6c55c81edda5488746c5d1b23c6211e10778",
+    "scripts/petal-economy-acceptance-workflow.ts": "2dcd4a3b96378734c0eec4170d8f01d92e552feeeb26941ab7d36fbc2ba722a8",
+    "app/lib/petals/grant.ts": "e777afa9e768cb07fc38e30e7b92a6897889b345257d7b421418e475f5c4821f",
+    "app/lib/petals/spend.ts": "de0eeba41266465a7a336ccba531678f8927e8aec0f474394726c140a7d8de31",
+    "app/lib/cosmetics/cosmeticsConfig.ts": "e655d77c13b15c16eab4d57d081ae2be0a9b09735d4cc1ca2cd33a3171d4afeb",
+    "app/api/v1/petals/shop/purchase/route.ts": "bb2d93c71081bff7e29943425c843449e4bbffe24160e8293d8583608a6c2c40",
+    "app/api/v1/cosmetics/equip/route.ts": "68e46ea4587b07ebb13ec7b1a20b7e7a9b823898f30a4592e63f552a7464c46b",
+    "app/api/v1/cosmetics/route.ts": "46de606de9d184d7dc5559670e0c33bd2f5aa6203f37cc859bb37271e17c7d2f",
+    "app/api/v1/petals/wallet/route.ts": "101b361cf24835297d3bacc6f2a36c3c2560705db3f22ed2cc44b9500b122c14",
+    "lib/db.ts": "6227108f9ebfa97998d47ad78366696be2529e7be1080b4bc3b44798298c4950",
+    "package.json": "197f8914c8bb83553e94d2eb5841b3d749ec670a740413e09faabcb48d28fb6b",
+    "pnpm-lock.yaml": "dd92a2ba0a0ab73708ba2cadb8ce5ca49c646677e59695e3cdce84153716a131"
+  }
+}

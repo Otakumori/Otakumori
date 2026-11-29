@@ -55,14 +55,20 @@ function account(clerkId: string, localUserId: string): AccountEvidence {
     lifetimeEarned: 0,
     inventoryCount: 0,
     transactionCount: 0,
+    matchingTransactionCount: 0,
     ledgerCount: 0,
+    matchingLedgerCount: 0,
+    idempotencyCount: 0,
     idempotencyClaimed: false,
   };
 }
 
 describe('Petal economy acceptance runner boundaries', () => {
   it('accepts only the locked Vercel Preview, Clerk host, and Neon endpoint pair', () => {
-    expect(validateAcceptanceEnvironment(validEnvironment())).toEqual({ gitSha: 'a'.repeat(40) });
+    expect(validateAcceptanceEnvironment(validEnvironment())).toEqual({
+      gitSha: 'a'.repeat(40),
+      executionContext: 'vercel',
+    });
 
     expect(() =>
       validateAcceptanceEnvironment({ ...validEnvironment(), VERCEL_ENV: 'production' }),
@@ -85,6 +91,23 @@ describe('Petal economy acceptance runner boundaries', () => {
         DATABASE_URL: 'postgresql://fixture:fixture@production.example.com/neondb',
       }),
     ).toThrow('DATABASE_URL_HOST');
+  });
+
+  it('accepts the source-attested operator context without spoofed Vercel runtime markers', () => {
+    const env = validEnvironment();
+    const operatorEnvironment = {
+      ...env,
+      OTM_ACCEPTANCE_EXECUTION_CONTEXT: 'trusted-operator',
+      VERCEL: undefined,
+      VERCEL_ENV: undefined,
+      VERCEL_GIT_COMMIT_REF: undefined,
+      VERCEL_GIT_COMMIT_SHA: undefined,
+    };
+
+    expect(validateAcceptanceEnvironment(operatorEnvironment)).toEqual({
+      gitSha: null,
+      executionContext: 'trusted-operator',
+    });
   });
 
   it('binds exactly two non-admin identities to the ownership marker', () => {
@@ -147,7 +170,10 @@ describe('Petal economy acceptance grant', () => {
             walletBalance: 500,
             lifetimeEarned: 500,
             transactionCount: 1,
+            matchingTransactionCount: 1,
             ledgerCount: 1,
+            matchingLedgerCount: 1,
+            idempotencyCount: 1,
             idempotencyClaimed: true,
           };
           return { success: true, granted: 500, newBalance: 500, lifetimeEarned: 500 };
@@ -192,7 +218,9 @@ describe('Petal economy acceptance grant', () => {
   it('refuses an unexpected starting balance before invoking grantPetals', async () => {
     stateA.walletBalance = 1;
 
-    await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toThrow('USER_A_WALLET_NOT_ZERO');
+    await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toThrow(
+      'GRANTED_WALLET_BALANCE_MISMATCH',
+    );
     expect(deps.grant).not.toHaveBeenCalled();
   });
 
@@ -224,7 +252,10 @@ describe('Petal economy acceptance grant', () => {
         walletBalance: 500,
         lifetimeEarned: 500,
         transactionCount: 1,
+        matchingTransactionCount: 1,
         ledgerCount: 1,
+        matchingLedgerCount: 1,
+        idempotencyCount: 1,
         idempotencyClaimed: true,
       };
       return { success: true, granted: 500, newBalance: 500, lifetimeEarned: 500 };
@@ -233,5 +264,155 @@ describe('Petal economy acceptance grant', () => {
     await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toThrow(
       'CANONICAL_GRANT_REPLAY_FAILED',
     );
+  });
+
+  it('recovers only the exact committed grant without invoking grantPetals again', async () => {
+    stateA = {
+      ...stateA,
+      compatibilityBalance: 500,
+      walletBalance: 500,
+      lifetimeEarned: 500,
+      transactionCount: 1,
+      matchingTransactionCount: 1,
+      ledgerCount: 1,
+      matchingLedgerCount: 1,
+      idempotencyCount: 1,
+      idempotencyClaimed: true,
+    };
+
+    const evidence = await runPetalEconomyAcceptanceGrant(deps);
+
+    expect(deps.grant).not.toHaveBeenCalled();
+    expect(evidence).toMatchObject({
+      status: 'RECOVERED',
+      startingState: 'recoverable_committed_grant',
+      grant: { amount: 500, balance: 500, replayGranted: null },
+    });
+  });
+
+  it.each([
+    ['partial wallet', { walletBalance: 500 }],
+    ['missing transaction', { walletBalance: 500, lifetimeEarned: 500, compatibilityBalance: 500 }],
+    [
+      'duplicate transaction',
+      {
+        walletBalance: 500,
+        lifetimeEarned: 500,
+        compatibilityBalance: 500,
+        transactionCount: 2,
+        matchingTransactionCount: 2,
+        ledgerCount: 1,
+        matchingLedgerCount: 1,
+        idempotencyCount: 1,
+        idempotencyClaimed: true,
+      },
+    ],
+    [
+      'foreign ledger',
+      {
+        walletBalance: 500,
+        lifetimeEarned: 500,
+        compatibilityBalance: 500,
+        transactionCount: 1,
+        matchingTransactionCount: 1,
+        ledgerCount: 1,
+        matchingLedgerCount: 0,
+        idempotencyCount: 1,
+        idempotencyClaimed: true,
+      },
+    ],
+    [
+      'unexpected entitlement',
+      {
+        walletBalance: 500,
+        lifetimeEarned: 500,
+        compatibilityBalance: 500,
+        inventoryCount: 1,
+        transactionCount: 1,
+        matchingTransactionCount: 1,
+        ledgerCount: 1,
+        matchingLedgerCount: 1,
+        idempotencyCount: 1,
+        idempotencyClaimed: true,
+      },
+    ],
+    [
+      'foreign idempotency claim',
+      {
+        walletBalance: 500,
+        lifetimeEarned: 500,
+        compatibilityBalance: 500,
+        transactionCount: 1,
+        matchingTransactionCount: 1,
+        ledgerCount: 1,
+        matchingLedgerCount: 1,
+        idempotencyCount: 2,
+        idempotencyClaimed: true,
+      },
+    ],
+  ])('rejects an ambiguous recovery state: %s', async (_name, partial) => {
+    stateA = { ...stateA, ...partial };
+
+    await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toBeDefined();
+    expect(deps.grant).not.toHaveBeenCalled();
+  });
+
+  it('remains pristine when interrupted immediately before the grant', async () => {
+    vi.mocked(deps.grant).mockRejectedValueOnce(new Error('synthetic interruption'));
+
+    await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toThrow('synthetic interruption');
+    expect(stateA.walletBalance).toBe(0);
+    expect(stateA.transactionCount).toBe(0);
+    expect(stateB.walletBalance).toBe(0);
+  });
+
+  it('recovers after the grant commits and verification is interrupted', async () => {
+    let reads = 0;
+    vi.mocked(deps.readAccountEvidence).mockImplementation(async (clerkId: string) => {
+      reads += 1;
+      if (reads === 3) throw new Error('synthetic post-commit interruption');
+      return structuredClone(clerkId === 'clerk-a' ? stateA : stateB);
+    });
+
+    await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toThrow(
+      'synthetic post-commit interruption',
+    );
+    expect(stateA.walletBalance).toBe(500);
+
+    vi.mocked(deps.readAccountEvidence).mockImplementation(async (clerkId: string) =>
+      structuredClone(clerkId === 'clerk-a' ? stateA : stateB),
+    );
+    vi.mocked(deps.grant).mockClear();
+    const recovered = await runPetalEconomyAcceptanceGrant(deps);
+    expect(recovered.status).toBe('RECOVERED');
+    expect(deps.grant).not.toHaveBeenCalled();
+  });
+
+  it('recovers after interruption during the replay call without another grant', async () => {
+    vi.mocked(deps.grant)
+      .mockImplementationOnce(async () => {
+        stateA = {
+          ...stateA,
+          compatibilityBalance: 500,
+          walletBalance: 500,
+          lifetimeEarned: 500,
+          transactionCount: 1,
+          matchingTransactionCount: 1,
+          ledgerCount: 1,
+          matchingLedgerCount: 1,
+          idempotencyCount: 1,
+          idempotencyClaimed: true,
+        };
+        return { success: true, granted: 500, newBalance: 500, lifetimeEarned: 500 };
+      })
+      .mockRejectedValueOnce(new Error('synthetic replay interruption'));
+
+    await expect(runPetalEconomyAcceptanceGrant(deps)).rejects.toThrow(
+      'synthetic replay interruption',
+    );
+    vi.mocked(deps.grant).mockClear();
+    const recovered = await runPetalEconomyAcceptanceGrant(deps);
+    expect(recovered.status).toBe('RECOVERED');
+    expect(deps.grant).not.toHaveBeenCalled();
   });
 });
