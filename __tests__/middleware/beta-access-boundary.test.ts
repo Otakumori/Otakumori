@@ -55,6 +55,17 @@ describe('closed beta middleware boundary', () => {
     expect(await response.json()).toEqual({ ok: false, error: 'BETA_INVITE_REQUIRED' });
   });
 
+  it('protects the temporary acceptance namespace with the normal beta boundary', async () => {
+    const { default: middleware } = await import('@/middleware');
+    const response = await middleware(
+      new NextRequest('https://preview.example.com/api/acceptance/petal-economy'),
+      {} as never,
+    );
+
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ ok: false, error: 'BETA_INVITE_REQUIRED' });
+  });
+
   it('allows an invited user through to an authorized beta route', async () => {
     mocks.auth.mockResolvedValue({
       userId: 'user_1',

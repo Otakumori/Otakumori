@@ -3,6 +3,11 @@ import { createHash } from 'node:crypto';
 export const PETAL_ACCEPTANCE_TARGET = Object.freeze({
   vercelEnvironment: 'preview',
   gitBranch: 'codex/unified-public-launch-readiness',
+  projectId: 'prj_aokeqUJgtI3OzSZdEjE7K9g8XAAS',
+  productionDomain: 'otaku-mori.com',
+  gitRepositoryOwner: 'Otakumori',
+  gitRepositorySlug: 'Otakumori',
+  pullRequestId: '129',
   clerkInstanceId: 'ins_2x3IPWufjRP2tOvQNm5YjuHXa8c',
   clerkFrontendHost: 'pet-skylark-83.clerk.accounts.dev',
   neonBranchId: 'br-rough-boat-a50q8erf',
@@ -12,6 +17,20 @@ export const PETAL_ACCEPTANCE_TARGET = Object.freeze({
   grantSource: 'admin_grant' as const,
   grantDescription: 'PR129 authorized Preview Petal economy acceptance grant',
   grantIdempotencyKey: 'otm-pr129-accept-20261119-a-grant-v1',
+  operationClaimKey: 'otm:acceptance:pr129:petal-economy:v1',
+  purchaseIdempotencyKeys: Object.freeze([
+    'otm-pr129-accept-20261119-a-glasses-v1',
+    'otm-pr129-accept-20261119-a-glasses-concurrent-v1',
+    'otm-pr129-accept-20261119-a-insufficient-v1',
+  ]),
+});
+
+// Deliberately closed in the review commit. Enabling this operation requires a
+// separately reviewed source change with an exact, short UTC interval.
+export const PETAL_ACCEPTANCE_EXECUTION_WINDOW = Object.freeze({
+  enabled: false,
+  opensAt: '2000-01-01T00:00:00.000Z',
+  closesAt: '2000-01-01T00:15:00.000Z',
 });
 
 const LOCKED_IDENTITY_HASHES = Object.freeze({
@@ -207,7 +226,7 @@ export interface PetalAcceptanceDependencies {
   }): Promise<GrantResult>;
 }
 
-function assertZeroBaseline(account: AccountEvidence, code: string) {
+export function assertZeroBaseline(account: AccountEvidence, code: string) {
   invariant(account.walletBalance === 0, `${code}_WALLET_NOT_ZERO`);
   invariant(account.lifetimeEarned === 0, `${code}_LIFETIME_NOT_ZERO`);
   invariant(account.compatibilityBalance === 0, `${code}_COMPATIBILITY_NOT_ZERO`);
@@ -220,7 +239,7 @@ function assertZeroBaseline(account: AccountEvidence, code: string) {
   invariant(account.idempotencyClaimed === false, `${code}_IDEMPOTENCY_ALREADY_CLAIMED`);
 }
 
-function assertGrantedState(account: AccountEvidence) {
+export function assertGrantedState(account: AccountEvidence) {
   invariant(account.walletBalance === 500, 'GRANTED_WALLET_BALANCE_MISMATCH');
   invariant(account.lifetimeEarned === 500, 'GRANTED_LIFETIME_MISMATCH');
   invariant(account.compatibilityBalance === 500, 'GRANTED_COMPATIBILITY_BALANCE_MISMATCH');

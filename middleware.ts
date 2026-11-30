@@ -49,6 +49,7 @@ const isProtected = createRouteMatcher([
   '/admin(.*)',
   '/panel(.*)',
   '/api/account(.*)',
+  '/api/acceptance(.*)',
   '/api/orders(.*)',
   '/api/wishlist(.*)',
   '/api/trade(.*)',
