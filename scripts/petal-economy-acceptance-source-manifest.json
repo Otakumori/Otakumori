@@ -1,19 +1,10 @@
 {
   "version": 1,
-  "expectedParent": "2bebbbeda16a2cdb0132eccca2ad20f37022cb4a",
+  "expectedParent": "4cd4630995901c6eba945ff9c88991b33731b772",
   "expectedBranch": "codex/unified-public-launch-readiness",
   "approvedCommitPaths": [
-    "__tests__/api/petal-economy-acceptance-route.test.ts",
-    "__tests__/lib/petal-economy-operation.test.ts",
-    "__tests__/lib/petal-economy-workflow-safety.test.ts",
-    "__tests__/middleware/beta-access-boundary.test.ts",
-    "app/api/acceptance/petal-economy/route.ts",
-    "lib/acceptance/petal-economy-grant.ts",
-    "lib/acceptance/petal-economy-operation.ts",
-    "lib/acceptance/petal-economy-route.ts",
-    "lib/acceptance/petal-economy-runtime.ts",
-    "middleware.ts",
-    "scripts/petal-economy-acceptance-runner.ts",
+    "package.json",
+    "pnpm-lock.yaml",
     "scripts/petal-economy-acceptance-source-manifest.json"
   ],
   "files": {
@@ -35,7 +26,7 @@
     "app/api/v1/petals/wallet/route.ts": "101b361cf24835297d3bacc6f2a36c3c2560705db3f22ed2cc44b9500b122c14",
     "lib/db.ts": "6227108f9ebfa97998d47ad78366696be2529e7be1080b4bc3b44798298c4950",
     "middleware.ts": "becf46e311e0c69a0b96a850abde1d6604f9e5add2d5745ec6d2e0e1fb39aacb",
-    "package.json": "197f8914c8bb83553e94d2eb5841b3d749ec670a740413e09faabcb48d28fb6b",
-    "pnpm-lock.yaml": "dd92a2ba0a0ab73708ba2cadb8ce5ca49c646677e59695e3cdce84153716a131"
+    "package.json": "4910cb5da9e3e33cf851110e1b9b791ae288682dbaa6b213099f47edb73250a9",
+    "pnpm-lock.yaml": "3113887ea070987860bb80906637e1f3f2387bb1119ba14ed609c36e2d78c973"
   }
 }
