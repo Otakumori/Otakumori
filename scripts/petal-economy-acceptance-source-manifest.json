@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "expectedParent": "9ad9d2a931c565ef12d2deee9946832d5fed153c",
+  "expectedBranch": "codex/unified-public-launch-readiness",
+  "approvedCommitPaths": [
+    "scripts/petal-economy-acceptance-source-manifest.json"
+  ],
+  "files": {
+    "app/api/acceptance/petal-economy/route.ts": "78b270804199766aedf351fbcba5b0394181b63745e4bc6a34c5da8d84a285fc",
+    "app/lib/runtime-env.ts": "57034a9472eb9689cbe1f1f04216e8806f6e919ff626e83b33c25f325dc843f7",
+    "lib/acceptance/petal-economy-grant.ts": "98a28ff6c562e4fd9e79701e5bbd710e3696565eb9b3d670175899936a4e3291",
+    "lib/acceptance/petal-economy-operation.ts": "49581ae221cc270727b71124fcb87c6b09689d7c3a2d4154dd0e9275d0e15bde",
+    "lib/acceptance/petal-economy-route.ts": "b8f162a5d081f161417cde6c7422a0b0a2c24cdd343848eaae16e82a1eff035b",
+    "lib/acceptance/petal-economy-runtime.ts": "2daa5c3fbf669b652dc654608a0527a24a50f74a01d86977980bf42446c76579",
+    "lib/acceptance/petal-economy-source-attestation.ts": "81f3c129843f8ac4288febb7ba7ab69055c2c8261bded4ffc6160cb8e4f6af69",
+    "scripts/petal-economy-acceptance-runner.ts": "bab266e79b015d6564f177093e0342c6dd7c2ad03ccf7cc44586025a544de338",
+    "scripts/petal-economy-acceptance-workflow.ts": "2dcd4a3b96378734c0eec4170d8f01d92e552feeeb26941ab7d36fbc2ba722a8",
+    "app/lib/petals/grant.ts": "e777afa9e768cb07fc38e30e7b92a6897889b345257d7b421418e475f5c4821f",
+    "app/lib/petals/spend.ts": "de0eeba41266465a7a336ccba531678f8927e8aec0f474394726c140a7d8de31",
+    "app/lib/cosmetics/cosmeticsConfig.ts": "e655d77c13b15c16eab4d57d081ae2be0a9b09735d4cc1ca2cd33a3171d4afeb",
+    "app/api/v1/petals/shop/purchase/route.ts": "bb2d93c71081bff7e29943425c843449e4bbffe24160e8293d8583608a6c2c40",
+    "app/api/v1/cosmetics/equip/route.ts": "68e46ea4587b07ebb13ec7b1a20b7e7a9b823898f30a4592e63f552a7464c46b",
+    "app/api/v1/cosmetics/route.ts": "46de606de9d184d7dc5559670e0c33bd2f5aa6203f37cc859bb37271e17c7d2f",
+    "app/api/v1/petals/wallet/route.ts": "101b361cf24835297d3bacc6f2a36c3c2560705db3f22ed2cc44b9500b122c14",
+    "lib/db.ts": "6227108f9ebfa97998d47ad78366696be2529e7be1080b4bc3b44798298c4950",
+    "middleware.ts": "becf46e311e0c69a0b96a850abde1d6604f9e5add2d5745ec6d2e0e1fb39aacb",
+    "package.json": "d7e41b6c3b053a8684b29b3675904c6d9a0dae6be105d12eacca4b901ac44945",
+    "pnpm-lock.yaml": "706b72ab832a38dce6911ea91c421cb60416a70ab221362b2fd062bd196783e0"
+  }
+}
